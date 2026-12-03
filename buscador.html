@@ -120,8 +120,14 @@
   }
 
   input[type="file"] {
-    display: none;
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
   }
+  #loadMsg { margin-top: 1rem; font-weight: 600; color: var(--warning); word-break: break-word; }
 
   .filters-bar {
     display: grid;
@@ -420,7 +426,7 @@
       <h1>🎬 Explorador M3U Local</h1>
       <div class="file-controls">
         <label for="fileInput" class="btn btn-primary">📂 Cargar archivo .m3u / .txt</label>
-        <input type="file" id="fileInput" accept=".m3u,.m3u8,.txt">
+        <input type="file" id="fileInput">
         <button id="toggleViewBtn" class="btn" disabled title="Cambiar entre vista cuadrícula y lista">☰ Vista Lista</button>
         <button id="exportBtn" class="btn btn-success" disabled title="Descargar lista con los filtros actuales">💾 Exportar .M3U filtrado</button>
       </div>
@@ -462,6 +468,7 @@
     <h2>Selecciona o arrastra tu archivo .m3u</h2>
     <p>Funciona 100 % en local en tu navegador. Analiza títulos, carátulas, categorías, años y etiquetas <code>#KODIPROP</code> al instante.</p>
     <label for="fileInput" class="btn btn-primary">📂 Elegir archivo .m3u</label>
+    <div id="loadMsg"></div>
   </div>
 
   <div id="resultsContainer"></div>
@@ -502,12 +509,18 @@
   const pageInfo = document.getElementById('pageInfo');
   const toast = document.getElementById('toast');
 
-  // Eventos de carga de archivo
-  fileInput.addEventListener('change', (e) => {
-    if (e.target.files.length > 0) {
-      readFile(e.target.files[0]);
+  // Eventos de carga de archivo (change + input por compatibilidad con navegadores de TV box)
+  const loadMsg = document.getElementById('loadMsg');
+  function setMsg(t) { loadMsg.textContent = t || ''; }
+  function onPick(e) {
+    const f = e.target.files && e.target.files[0];
+    if (f) {
+      readFile(f);
+      setTimeout(() => { try { fileInput.value = ''; } catch (_) {} }, 0);
     }
-  });
+  }
+  fileInput.addEventListener('change', onPick);
+  fileInput.addEventListener('input', onPick);
 
   // Drag & Drop
   ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evtName => {
@@ -526,13 +539,39 @@
   });
 
   function readFile(file) {
-    loadedFileName = file.name.replace(/\.(m3u8?|txt)$/i, '');
-    fileNameLabel.textContent = file.name;
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      parseM3U(e.target.result);
+    loadedFileName = (file.name || 'lista').replace(/\.(m3u8?|txt)$/i, '');
+    fileNameLabel.textContent = file.name || 'lista';
+    setMsg('Leyendo "' + (file.name || 'archivo') + '" (' + Math.round((file.size || 0) / 1024) + ' KB)...');
+
+    const finish = (text) => {
+      if (!text || !text.length) {
+        setMsg('El archivo se leyó vacío (0 bytes). Prueba a copiarlo a la memoria interna o a una carpeta como Descargas y selecciónalo desde ahí.');
+        return;
+      }
+      setMsg('Procesando lista...');
+      setTimeout(() => {
+        try {
+          parseM3U(text);
+          setMsg('');
+        } catch (err) {
+          setMsg('Error al procesar: ' + err.message);
+        }
+      }, 30);
     };
-    reader.readAsText(file, 'UTF-8');
+
+    const reader = new FileReader();
+    reader.onload = (e) => finish(e.target.result);
+    reader.onerror = () => {
+      setMsg('Error al leer el archivo: ' + (reader.error ? reader.error.name : 'desconocido'));
+    };
+    reader.onprogress = (e) => {
+      if (e.lengthComputable) setMsg('Leyendo... ' + Math.round(e.loaded / e.total * 100) + ' %');
+    };
+    try {
+      reader.readAsText(file, 'UTF-8');
+    } catch (err) {
+      setMsg('No se pudo leer: ' + err.message);
+    }
   }
 
   // Parser M3U completo (soporta #EXTINF, atributos tvg-*, group-title y #KODIPROP)
@@ -621,16 +660,19 @@
   }
 
   function populateFilters() {
-    // Categorías únicas
-    const groups = [...new Set(allItems.map(i => i.group))].sort((a, b) => a.localeCompare(b));
+    // Categorías únicas (conteo en una sola pasada)
+    const counts = {};
+    allItems.forEach(i => { counts[i.group] = (counts[i.group] || 0) + 1; });
+    const groups = Object.keys(counts).sort((a, b) => a.localeCompare(b));
     groupSelect.innerHTML = '<option value="">Todas las categorías (' + groups.length + ')</option>';
+    const frag = document.createDocumentFragment();
     groups.forEach(g => {
-      const count = allItems.filter(i => i.group === g).length;
       const opt = document.createElement('option');
       opt.value = g;
-      opt.textContent = `${g} (${count})`;
-      groupSelect.appendChild(opt);
+      opt.textContent = `${g} (${counts[g]})`;
+      frag.appendChild(opt);
     });
+    groupSelect.appendChild(frag);
 
     // Años únicos
     const years = [...new Set(allItems.map(i => i.year).filter(Boolean))].sort((a, b) => b - a);
