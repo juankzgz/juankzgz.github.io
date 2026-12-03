@@ -469,6 +469,17 @@
     <p>Funciona 100 % en local en tu navegador. Analiza títulos, carátulas, categorías, años y etiquetas <code>#KODIPROP</code> al instante.</p>
     <label for="fileInput" class="btn btn-primary">📂 Elegir archivo .m3u</label>
     <div id="loadMsg"></div>
+
+    <div style="margin-top:1.5rem;text-align:left;">
+      <p style="margin-bottom:.4rem;">Alternativa 1 · selector nativo:</p>
+      <input type="file" id="fileInput2" style="position:static;opacity:1;width:auto;height:auto;clip:auto;color:#fff;">
+      <p style="margin:1rem 0 .4rem;">Alternativa 2 · desde una URL (servidor web o la propia lista online):</p>
+      <input type="text" id="urlInput" placeholder="http://192.168.1.10:8000/lista.m3u">
+      <button class="btn btn-primary" id="urlBtn" style="margin-top:.5rem;">Cargar URL</button>
+      <p style="margin:1rem 0 .4rem;">Alternativa 3 · pegar el contenido:</p>
+      <textarea id="pasteArea" rows="4" style="width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:.5rem;" placeholder="Pega aquí el texto del .m3u"></textarea>
+      <button class="btn btn-primary" id="pasteBtn" style="margin-top:.5rem;">Procesar texto</button>
+    </div>
   </div>
 
   <div id="resultsContainer"></div>
@@ -521,6 +532,32 @@
   }
   fileInput.addEventListener('change', onPick);
   fileInput.addEventListener('input', onPick);
+
+  setMsg('JS activo. Esperando archivo...');
+  fileInput.addEventListener('click', () => setMsg('Abriendo selector...'));
+  const fileInput2 = document.getElementById('fileInput2');
+  fileInput2.addEventListener('change', onPick);
+  fileInput2.addEventListener('input', onPick);
+  window.addEventListener('focus', () => {
+    setTimeout(() => {
+      const f = (fileInput.files && fileInput.files[0]) || (fileInput2.files && fileInput2.files[0]);
+      if (!f && /Abriendo/.test(loadMsg.textContent)) setMsg('El selector se cerró pero el navegador no entregó ningún archivo.');
+    }, 800);
+  });
+  document.getElementById('urlBtn').addEventListener('click', () => {
+    const u = document.getElementById('urlInput').value.trim();
+    if (!u) return;
+    setMsg('Descargando...');
+    fetch(u).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+      .then(t => { loadedFileName = 'lista'; fileNameLabel.textContent = u; parseM3U(t); setMsg(''); })
+      .catch(err => setMsg('Error al descargar: ' + err.message + ' (¿CORS/red?)'));
+  });
+  document.getElementById('pasteBtn').addEventListener('click', () => {
+    const t = document.getElementById('pasteArea').value;
+    if (!t.trim()) return;
+    try { loadedFileName = 'lista'; fileNameLabel.textContent = 'texto pegado'; parseM3U(t); setMsg(''); }
+    catch (err) { setMsg('Error: ' + err.message); }
+  });
 
   // Drag & Drop
   ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evtName => {
