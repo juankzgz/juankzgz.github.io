@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Buscador Videoclub M3U Local</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --surface: #1e293b;
+    --surface-hover: #334155;
+    --border: #334155;
+    --text: #f8fafc;
+    --text-muted: #94a3b8;
+    --accent: #38bdf8;
+    --accent-hover: #0284c7;
+    --success: #10b981;
+    --warning: #f59e0b;
+    --radius: 10px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    padding-bottom: 3rem;
+  }
+
+  header {
+    background-color: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 1.5rem;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+  }
+
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .header-top {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1rem;
+  }
+
+  h1 {
+    font-size: 1.35rem;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    color: var(--accent);
+  }
+
+  .file-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    align-items: center;
+  }
+
+  .btn {
+    background-color: var(--surface-hover);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 0.55rem 0.95rem;
+    border-radius: 8px;
+    font-size: 0.88rem;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    transition: all 0.15s ease;
+    text-decoration: none;
+  }
+
+  .btn:hover:not(:disabled) {
+    background-color: #475569;
+  }
+
+  .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background-color: var(--accent);
+    color: #0f172a;
+    border-color: var(--accent);
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background-color: var(--accent-hover);
+    color: #fff;
+  }
+
+  .btn-success {
+    background-color: var(--success);
+    color: #0f172a;
+    border-color: var(--success);
+  }
+
+  .btn-success:hover:not(:disabled) {
+    filter: brightness(1.1);
+  }
+
+  input[type="file"] {
+    display: none;
+  }
+
+  .filters-bar {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr 1fr auto;
+    gap: 0.75rem;
+  }
+
+  @media (max-width: 900px) {
+    .filters-bar {
+      grid-template-columns: 1fr 1fr;
+    }
+    .filters-bar .search-box {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .filters-bar {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  input[type="text"], select {
+    width: 100%;
+    background-color: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    padding: 0.65rem 0.9rem;
+    border-radius: 8px;
+    font-size: 0.95rem;
+    outline: none;
+    transition: border-color 0.15s;
+  }
+
+  input[type="text"]:focus, select:focus {
+    border-color: var(--accent);
+  }
+
+  .status-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 1rem 1.5rem 0.5rem;
+    color: var(--text-muted);
+    font-size: 0.9rem;
+  }
+
+  .badge {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 0.2rem 0.65rem;
+    border-radius: 999px;
+    font-weight: 600;
+    color: var(--text);
+  }
+
+  /* Dropzone / Estado inicial */
+  .empty-state {
+    max-width: 600px;
+    margin: 4rem auto;
+    padding: 3rem 2rem;
+    text-align: center;
+    background-color: var(--surface);
+    border: 2px dashed var(--border);
+    border-radius: 16px;
+    transition: border-color 0.2s, background-color 0.2s;
+  }
+
+  .empty-state.dragover {
+    border-color: var(--accent);
+    background-color: rgba(56, 189, 248, 0.08);
+  }
+
+  .empty-state h2 {
+    margin-bottom: 0.75rem;
+    font-size: 1.3rem;
+  }
+
+  .empty-state p {
+    color: var(--text-muted);
+    margin-bottom: 1.5rem;
+    font-size: 0.95rem;
+  }
+
+  /* Grid de resultados */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 1.25rem;
+    padding: 1rem 1.5rem;
+  }
+
+  .card {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+
+  .card:hover {
+    transform: translateY(-3px);
+    border-color: var(--accent);
+  }
+
+  .poster-wrap {
+    position: relative;
+    aspect-ratio: 2 / 3;
+    background-color: #0b1120;
+    overflow: hidden;
+  }
+
+  .poster-wrap img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+
+  .poster-fallback {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 1rem;
+    text-align: center;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+  }
+
+  .tag-group {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    background: rgba(15, 23, 42, 0.85);
+    backdrop-filter: blur(4px);
+    color: var(--accent);
+    font-size: 0.72rem;
+    font-weight: 700;
+    padding: 0.2rem 0.55rem;
+    border-radius: 6px;
+    border: 1px solid rgba(56, 189, 248, 0.3);
+    max-width: calc(100% - 16px);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .tag-drm {
+    position: absolute;
+    bottom: 8px;
+    right: 8px;
+    background: rgba(245, 158, 11, 0.9);
+    color: #0f172a;
+    font-size: 0.68rem;
+    font-weight: 800;
+    padding: 0.15rem 0.45rem;
+    border-radius: 4px;
+  }
+
+  .card-body {
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    justify-content: space-between;
+    gap: 0.75rem;
+  }
+
+  .card-title {
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--text);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .card-meta {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 0.25rem;
+  }
+
+  .card-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.45rem;
+  }
+
+  .card-actions .btn {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.8rem;
+    justify-content: center;
+  }
+
+  /* Vista Lista Compacta */
+  .list-view {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem 1.5rem;
+  }
+
+  .list-row {
+    background-color: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.65rem 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .list-row:hover {
+    border-color: var(--accent);
+  }
+
+  .list-info {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .list-thumb {
+    width: 36px;
+    height: 52px;
+    object-fit: cover;
+    border-radius: 4px;
+    background: #0b1120;
+    flex-shrink: 0;
+  }
+
+  .list-title {
+    font-weight: 600;
+    font-size: 0.95rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .list-sub {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .list-actions {
+    display: flex;
+    gap: 0.45rem;
+    flex-shrink: 0;
+  }
+
+  /* Paginación */
+  .pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  /* Toast notificación */
+  .toast {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    background-color: var(--success);
+    color: #0f172a;
+    font-weight: 700;
+    padding: 0.75rem 1.25rem;
+    border-radius: 8px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+    transform: translateY(150%);
+    transition: transform 0.25s ease;
+    z-index: 999;
+  }
+
+  .toast.show {
+    transform: translateY(0);
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="container">
+    <div class="header-top">
+      <h1>🎬 Explorador M3U Local</h1>
+      <div class="file-controls">
+        <label for="fileInput" class="btn btn-primary">📂 Cargar archivo .m3u / .txt</label>
+        <input type="file" id="fileInput" accept=".m3u,.m3u8,.txt">
+        <button id="toggleViewBtn" class="btn" disabled title="Cambiar entre vista cuadrícula y lista">☰ Vista Lista</button>
+        <button id="exportBtn" class="btn btn-success" disabled title="Descargar lista con los filtros actuales">💾 Exportar .M3U filtrado</button>
+      </div>
+    </div>
+
+    <div class="filters-bar">
+      <div class="search-box">
+        <input type="text" id="searchInput" placeholder="Buscar por título, palabra clave o año (ej. Terminator, 2026)..." disabled>
+      </div>
+      <select id="groupSelect" disabled>
+        <option value="">Todas las categorías (group-title)</option>
+      </select>
+      <select id="yearSelect" disabled>
+        <option value="">Todos los años</option>
+      </select>
+      <select id="sortSelect" disabled>
+        <option value="default">Orden original</option>
+        <option value="title-asc">Título (A - Z)</option>
+        <option value="title-desc">Título (Z - A)</option>
+        <option value="year-desc">Año (Más reciente)</option>
+        <option value="year-asc">Año (Más antiguo)</option>
+      </select>
+      <button id="clearFiltersBtn" class="btn" disabled>Limpiar</button>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <div id="statusBar" class="status-bar" style="display: none;">
+    <div>
+      Archivo: <strong id="fileNameLabel">-</strong>
+    </div>
+    <div>
+      Mostrando <span class="badge" id="countLabel">0</span> resultados
+    </div>
+  </div>
+
+  <div id="dropZone" class="empty-state">
+    <h2>Selecciona o arrastra tu archivo .m3u</h2>
+    <p>Funciona 100 % en local en tu navegador. Analiza títulos, carátulas, categorías, años y etiquetas <code>#KODIPROP</code> al instante.</p>
+    <label for="fileInput" class="btn btn-primary">📂 Elegir archivo .m3u</label>
+  </div>
+
+  <div id="resultsContainer"></div>
+
+  <div id="pagination" class="pagination" style="display: none;">
+    <button id="prevPageBtn" class="btn">← Anterior</button>
+    <span id="pageInfo" class="badge">Página 1 de 1</span>
+    <button id="nextPageBtn" class="btn">Siguiente →</button>
+  </div>
+</main>
+
+<div id="toast" class="toast">Enlace copiado al portapapeles</div>
+
+<script>
+  let allItems = [];
+  let filteredItems = [];
+  let currentPage = 1;
+  const ITEMS_PER_PAGE = 60;
+  let isListView = false;
+  let loadedFileName = 'lista_filtrada.m3u';
+
+  const fileInput = document.getElementById('fileInput');
+  const dropZone = document.getElementById('dropZone');
+  const searchInput = document.getElementById('searchInput');
+  const groupSelect = document.getElementById('groupSelect');
+  const yearSelect = document.getElementById('yearSelect');
+  const sortSelect = document.getElementById('sortSelect');
+  const clearFiltersBtn = document.getElementById('clearFiltersBtn');
+  const exportBtn = document.getElementById('exportBtn');
+  const toggleViewBtn = document.getElementById('toggleViewBtn');
+  const resultsContainer = document.getElementById('resultsContainer');
+  const statusBar = document.getElementById('statusBar');
+  const fileNameLabel = document.getElementById('fileNameLabel');
+  const countLabel = document.getElementById('countLabel');
+  const pagination = document.getElementById('pagination');
+  const prevPageBtn = document.getElementById('prevPageBtn');
+  const nextPageBtn = document.getElementById('nextPageBtn');
+  const pageInfo = document.getElementById('pageInfo');
+  const toast = document.getElementById('toast');
+
+  // Eventos de carga de archivo
+  fileInput.addEventListener('change', (e) => {
+    if (e.target.files.length > 0) {
+      readFile(e.target.files[0]);
+    }
+  });
+
+  // Drag & Drop
+  ['dragenter', 'dragover', 'dragleave', 'drop'].forEach(evtName => {
+    dropZone.addEventListener(evtName, (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    });
+  });
+  dropZone.addEventListener('dragover', () => dropZone.classList.add('dragover'));
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('dragover'));
+  dropZone.addEventListener('drop', (e) => {
+    dropZone.classList.remove('dragover');
+    if (e.dataTransfer.files.length > 0) {
+      readFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  function readFile(file) {
+    loadedFileName = file.name.replace(/\.(m3u8?|txt)$/i, '');
+    fileNameLabel.textContent = file.name;
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      parseM3U(e.target.result);
+    };
+    reader.readAsText(file, 'UTF-8');
+  }
+
+  // Parser M3U completo (soporta #EXTINF, atributos tvg-*, group-title y #KODIPROP)
+  function parseM3U(content) {
+    const lines = content.split(/\r?\n/);
+    const items = [];
+    let currentExtinf = null;
+    let extraLines = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i].trim();
+      if (!line || line === '#EXTM3U' || line.startsWith('#EXTENC')) continue;
+
+      if (line.startsWith('#EXTINF:')) {
+        currentExtinf = line;
+        extraLines = [];
+      } else if (line.startsWith('#')) {
+        if (currentExtinf) {
+          extraLines.push(line);
+        }
+      } else {
+        // Es una URL o enlace (http://, https://, tvgram://, acestream://, etc.)
+        if (currentExtinf) {
+          const parsed = parseExtinfLine(currentExtinf, line, extraLines, items.length);
+          items.push(parsed);
+          currentExtinf = null;
+          extraLines = [];
+        }
+      }
+    }
+
+    allItems = items;
+    populateFilters();
+    enableControls();
+    applyFilters();
+  }
+
+  function parseExtinfLine(extinf, url, extraLines, index) {
+    // Extraer título tras la última coma fuera de comillas
+    let title = '';
+    let inQuotes = false;
+    let lastComma = -1;
+    for (let i = 0; i < extinf.length; i++) {
+      if (extinf[i] === '"') inQuotes = !inQuotes;
+      if (extinf[i] === ',' && !inQuotes) lastComma = i;
+    }
+
+    const headerPart = lastComma !== -1 ? extinf.substring(0, lastComma) : extinf;
+    title = lastComma !== -1 ? extinf.substring(lastComma + 1).trim() : 'Sin título';
+
+    const getAttr = (name) => {
+      const regex = new RegExp(name + '="([^"]*)"', 'i');
+      const match = headerPart.match(regex);
+      return match ? match[1].trim() : '';
+    };
+
+    const group = getAttr('group-title') || 'Sin categoría';
+    const logo = getAttr('tvg-logo');
+    const type = getAttr('type') || 'video';
+    const tvgName = getAttr('tvg-name') || title;
+
+    // Detectar año entre paréntesis, ej: (2026)
+    const yearMatch = title.match(/\((19\d{2}|20\d{2})\)/);
+    const year = yearMatch ? parseInt(yearMatch[1], 10) : null;
+
+    // Normalizar texto para búsqueda sin tildes
+    const searchBlob = normalizeText(`${title} ${tvgName} ${group} ${year || ''}`);
+
+    return {
+      index,
+      title,
+      group,
+      logo,
+      type,
+      year,
+      url,
+      extinf,
+      extraLines,
+      hasDrm: extraLines.some(l => l.includes('license_key')),
+      searchBlob
+    };
+  }
+
+  function normalizeText(str) {
+    return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function populateFilters() {
+    // Categorías únicas
+    const groups = [...new Set(allItems.map(i => i.group))].sort((a, b) => a.localeCompare(b));
+    groupSelect.innerHTML = '<option value="">Todas las categorías (' + groups.length + ')</option>';
+    groups.forEach(g => {
+      const count = allItems.filter(i => i.group === g).length;
+      const opt = document.createElement('option');
+      opt.value = g;
+      opt.textContent = `${g} (${count})`;
+      groupSelect.appendChild(opt);
+    });
+
+    // Años únicos
+    const years = [...new Set(allItems.map(i => i.year).filter(Boolean))].sort((a, b) => b - a);
+    yearSelect.innerHTML = '<option value="">Todos los años</option>';
+    years.forEach(y => {
+      const opt = document.createElement('option');
+      opt.value = y;
+      opt.textContent = y;
+      yearSelect.appendChild(opt);
+    });
+  }
+
+  function enableControls() {
+    dropZone.style.display = 'none';
+    statusBar.style.display = 'flex';
+    searchInput.disabled = false;
+    groupSelect.disabled = false;
+    yearSelect.disabled = false;
+    sortSelect.disabled = false;
+    clearFiltersBtn.disabled = false;
+    exportBtn.disabled = false;
+    toggleViewBtn.disabled = false;
+    searchInput.focus();
+  }
+
+  // Filtrado y ordenación instantánea
+  function applyFilters() {
+    const rawQuery = normalizeText(searchInput.value.trim());
+    const terms = rawQuery.split(/\s+/).filter(Boolean);
+    const selectedGroup = groupSelect.value;
+    const selectedYear = yearSelect.value ? parseInt(yearSelect.value, 10) : null;
+    const sortBy = sortSelect.value;
+
+    filteredItems = allItems.filter(item => {
+      if (selectedGroup && item.group !== selectedGroup) return false;
+      if (selectedYear && item.year !== selectedYear) return false;
+      if (terms.length > 0) {
+        for (let t of terms) {
+          if (!item.searchBlob.includes(t)) return false;
+        }
+      }
+      return true;
+    });
+
+    if (sortBy === 'title-asc') {
+      filteredItems.sort((a, b) => a.title.localeCompare(b.title));
+    } else if (sortBy === 'title-desc') {
+      filteredItems.sort((a, b) => b.title.localeCompare(a.title));
+    } else if (sortBy === 'year-desc') {
+      filteredItems.sort((a, b) => (b.year || 0) - (a.year || 0));
+    } else if (sortBy === 'year-asc') {
+      filteredItems.sort((a, b) => (a.year || 9999) - (b.year || 9999));
+    }
+
+    currentPage = 1;
+    countLabel.textContent = `${filteredItems.length} de ${allItems.length}`;
+    renderResults();
+  }
+
+  function renderResults() {
+    resultsContainer.innerHTML = '';
+    const totalPages = Math.max(1, Math.ceil(filteredItems.length / ITEMS_PER_PAGE));
+    if (currentPage > totalPages) currentPage = totalPages;
+
+    const start = (currentPage - 1) * ITEMS_PER_PAGE;
+    const pageItems = filteredItems.slice(start, start + ITEMS_PER_PAGE);
+
+    if (pageItems.length === 0) {
+      resultsContainer.innerHTML = '<div class="empty-state"><h3>Sin coincidencias</h3><p>Prueba con otra palabra clave o limpia los filtros.</p></div>';
+      pagination.style.display = 'none';
+      return;
+    }
+
+    if (isListView) {
+      const list = document.createElement('div');
+      list.className = 'list-view';
+      pageItems.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'list-row';
+        row.innerHTML = `
+          <div class="list-info">
+            ${item.logo ? `<img class="list-thumb" src="${escapeHtml(item.logo)}" loading="lazy" onerror="this.style.display='none'">` : ''}
+            <div style="min-width:0;">
+              <div class="list-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
+              <div class="list-sub">${escapeHtml(item.group)} ${item.hasDrm ? '• 🔒 ClearKey' : ''}</div>
+            </div>
+          </div>
+          <div class="list-actions">
+            <button class="btn" onclick="copyUrl('${escapeAttr(item.url)}')">📋 Copiar</button>
+            <a class="btn btn-primary" href="${escapeHtml(item.url)}">▶ Abrir</a>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+      resultsContainer.appendChild(list);
+    } else {
+      const grid = document.createElement('div');
+      grid.className = 'grid';
+      pageItems.forEach(item => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        const posterHtml = item.logo
+          ? `<img src="${escapeHtml(item.logo)}" alt="${escapeHtml(item.title)}" loading="lazy" onerror="this.outerHTML='<div class=\'poster-fallback\'>Sin carátula</div>'">`
+          : `<div class="poster-fallback">Sin carátula</div>`;
+
+        card.innerHTML = `
+          <div class="poster-wrap">
+            ${posterHtml}
+            <span class="tag-group">${escapeHtml(item.group)}</span>
+            ${item.hasDrm ? '<span class="tag-drm">DRM</span>' : ''}
+          </div>
+          <div class="card-body">
+            <div>
+              <div class="card-title" title="${escapeHtml(item.title)}">${escapeHtml(item.title)}</div>
+              <div class="card-meta">${item.year ? 'Año: ' + item.year : item.type}</div>
+            </div>
+            <div class="card-actions">
+              <button class="btn" onclick="copyUrl('${escapeAttr(item.url)}')">📋 Copiar</button>
+              <a class="btn btn-primary" href="${escapeHtml(item.url)}">▶ Lanzar</a>
+            </div>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+      resultsContainer.appendChild(grid);
+    }
+
+    // Actualizar paginación
+    if (totalPages > 1) {
+      pagination.style.display = 'flex';
+      pageInfo.textContent = `Página ${currentPage} de ${totalPages}`;
+      prevPageBtn.disabled = currentPage === 1;
+      nextPageBtn.disabled = currentPage === totalPages;
+    } else {
+      pagination.style.display = 'none';
+    }
+  }
+
+  // Exportar .M3U filtrado conservando #EXTINF, #KODIPROP y URLs originales
+  function exportFilteredM3U() {
+    if (filteredItems.length === 0) return;
+    const output = ['#EXTM3U', '#EXTENC:UTF-8', ''];
+    filteredItems.forEach(item => {
+      output.push(item.extinf);
+      item.extraLines.forEach(line => output.push(line));
+      output.push(item.url);
+      output.push('');
+    });
+
+    const blob = new Blob([output.join('\n')], { type: 'audio/x-mpegurl;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    const suffix = groupSelect.value ? '_' + groupSelect.value.replace(/[^a-z0-9]/gi, '_') : '_filtrado';
+    a.download = `${loadedFileName}${suffix}.m3u`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`Exportadas ${filteredItems.length} entradas a .M3U`);
+  }
+
+  function copyUrl(url) {
+    navigator.clipboard.writeText(url).then(() => {
+      showToast('Enlace copiado al portapapeles');
+    }).catch(() => {
+      prompt('Copia el enlace manualmente:', url);
+    });
+  }
+
+  let toastTimer;
+  function showToast(msg) {
+    toast.textContent = msg;
+    toast.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), 2400);
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function escapeAttr(str) {
+    return String(str).replace(/'/g, "\\'").replace(/"/g, '&quot;');
+  }
+
+  // Listeners de controles
+  searchInput.addEventListener('input', applyFilters);
+  groupSelect.addEventListener('change', applyFilters);
+  yearSelect.addEventListener('change', applyFilters);
+  sortSelect.addEventListener('change', applyFilters);
+
+  clearFiltersBtn.addEventListener('click', () => {
+    searchInput.value = '';
+    groupSelect.value = '';
+    yearSelect.value = '';
+    sortSelect.value = 'default';
+    applyFilters();
+  });
+
+  exportBtn.addEventListener('click', exportFilteredM3U);
+
+  toggleViewBtn.addEventListener('click', () => {
+    isListView = !isListView;
+    toggleViewBtn.textContent = isListView ? '⊞ Vista Póster' : '☰ Vista Lista';
+    renderResults();
+  });
+
+  prevPageBtn.addEventListener('click', () => {
+    if (currentPage > 1) {
+      currentPage--;
+      renderResults();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+
+  nextPageBtn.addEventListener('click', () => {
+    const totalPages = Math.ceil(filteredItems.length / ITEMS_PER_PAGE);
+    if (currentPage < totalPages) {
+      currentPage++;
+      renderResults();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  });
+</script>
+</body>
+</html>
