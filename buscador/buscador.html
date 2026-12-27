@@ -479,7 +479,7 @@
     <label for="fileInput" class="btn btn-primary">📂 Elegir archivo .m3u</label>
     <p style="margin-top:1.2rem;">o ábrelo desde una dirección web:</p>
     <div class="url-row">
-      <input type="text" class="urlInput" value="https://juankzgz.github.io/pelis.m3u" placeholder="https://servidor/lista.m3u">
+      <input type="text" class="urlInput" value="https://juankzgz.github.io/buscador/pelis.m3u" placeholder="https://servidor/lista.m3u">
       <button class="btn btn-primary urlBtn">🌐 Abrir desde URL</button>
     </div>
     <div class="loadMsg" style="margin-top:1rem;font-weight:600;color:var(--warning);word-break:break-word;"></div>
@@ -605,7 +605,7 @@
   }
 
   // ---- Lista externa (se descarga sola al abrir la aplicación) ----
-  const LISTA_URL = 'https://juankzgz.github.io/pelis.m3u';
+  const LISTA_URL = 'https://juankzgz.github.io/buscador/pelis.m3u';
   window.addEventListener('load', () => {
     loadFromUrl(LISTA_URL);
   });
